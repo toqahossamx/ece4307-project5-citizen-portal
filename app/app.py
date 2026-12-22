@@ -15,8 +15,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from flask import Flask, Response, abort, jsonify, render_template_string, request
 
-VERSION = os.environ.get("APP_VERSION", "v1.0")
-BANNER = "Welcome to the citizen portal"
+VERSION = os.environ.get("APP_VERSION", "v1.1")
+BANNER = "Tax filing season is open"
 
 app = Flask(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")

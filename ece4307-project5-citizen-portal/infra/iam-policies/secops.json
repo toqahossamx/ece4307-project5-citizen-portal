@@ -1,0 +1,3 @@
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"ReadOnlySecurityView","Effect":"Allow","Action":["ec2:Describe*","elasticloadbalancing:Describe*","cloudwatch:Describe*","cloudwatch:Get*","cloudwatch:List*"],"Resource":"*"},
+ {"Sid":"ReadBudget","Effect":"Allow","Action":"budgets:ViewBudget","Resource":"arn:aws:budgets::__ACCOUNT__:budget/p5-lab-credit-guard"}]}

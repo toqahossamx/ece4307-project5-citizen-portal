@@ -1,0 +1,4 @@
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"ListAssets","Effect":"Allow","Action":["s3:ListBucket","s3:GetBucketLocation"],"Resource":"arn:aws:s3:::p5-citizen-assets-__ACCOUNT__"},
+ {"Sid":"EditAssets","Effect":"Allow","Action":["s3:GetObject","s3:PutObject","s3:DeleteObject"],"Resource":"arn:aws:s3:::p5-citizen-assets-__ACCOUNT__/assets/*"},
+ {"Sid":"NoBackendOrData","Effect":"Deny","Action":["rds:*","ecs:*","ssm:*"],"Resource":"*"}]}

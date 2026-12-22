@@ -1,0 +1,7 @@
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"ReadRds","Effect":"Allow","Action":"rds:Describe*","Resource":"*"},
+ {"Sid":"ManageOneDb","Effect":"Allow","Action":"rds:ModifyDBInstance","Resource":"arn:aws:rds:__REGION__:__ACCOUNT__:db:p5-citizen-db"},
+ {"Sid":"FindJump","Effect":"Allow","Action":["ec2:DescribeInstances","ssm:DescribeInstanceInformation","ssm:DescribeSessions","ssm:GetConnectionStatus"],"Resource":"*"},
+ {"Sid":"OpenJumpOnly","Effect":"Allow","Action":"ssm:StartSession","Resource":"arn:aws:ec2:__REGION__:__ACCOUNT__:instance/*","Condition":{"StringEquals":{"ssm:resourceTag/Name":"p5-jump"}}},
+ {"Sid":"SessionDocument","Effect":"Allow","Action":"ssm:StartSession","Resource":"arn:aws:ssm:__REGION__:__ACCOUNT__:document/SSM-SessionManagerRunShell"},
+ {"Sid":"OwnSessions","Effect":"Allow","Action":["ssm:TerminateSession","ssm:ResumeSession"],"Resource":"arn:aws:ssm:*:*:session/${aws:username}-*"}]}

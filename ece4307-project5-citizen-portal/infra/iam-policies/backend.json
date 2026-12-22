@@ -1,0 +1,7 @@
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"EcrLogin","Effect":"Allow","Action":"ecr:GetAuthorizationToken","Resource":"*"},
+ {"Sid":"EcrRepo","Effect":"Allow","Action":["ecr:BatchCheckLayerAvailability","ecr:BatchGetImage","ecr:CompleteLayerUpload","ecr:DescribeImages","ecr:GetDownloadUrlForLayer","ecr:InitiateLayerUpload","ecr:ListImages","ecr:PutImage","ecr:UploadLayerPart"],"Resource":"arn:aws:ecr:__REGION__:__ACCOUNT__:repository/p5-citizen-portal"},
+ {"Sid":"EcsService","Effect":"Allow","Action":["ecs:DescribeServices","ecs:UpdateService"],"Resource":"arn:aws:ecs:__REGION__:__ACCOUNT__:service/p5-cluster/p5-citizen-svc"},
+ {"Sid":"EcsTasks","Effect":"Allow","Action":["ecs:DescribeTasks","ecs:StopTask"],"Resource":"arn:aws:ecs:__REGION__:__ACCOUNT__:task/p5-cluster/*"},
+ {"Sid":"EcsListTasks","Effect":"Allow","Action":"ecs:ListTasks","Resource":"*","Condition":{"ArnEquals":{"ecs:cluster":"arn:aws:ecs:__REGION__:__ACCOUNT__:cluster/p5-cluster"}}},
+ {"Sid":"AppLogs","Effect":"Allow","Action":["logs:DescribeLogStreams","logs:FilterLogEvents","logs:GetLogEvents"],"Resource":"arn:aws:logs:__REGION__:__ACCOUNT__:log-group:/ecs/p5-citizen-portal:*"}]}

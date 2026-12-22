@@ -1,0 +1,2 @@
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"InjectSecrets","Effect":"Allow","Action":"ssm:GetParameters","Resource":["arn:aws:ssm:__REGION__:__ACCOUNT__:parameter/p5/db_pass","arn:aws:ssm:__REGION__:__ACCOUNT__:parameter/p5/signing_key_b64","arn:aws:ssm:__REGION__:__ACCOUNT__:parameter/p5/kiosk_key"]}]}

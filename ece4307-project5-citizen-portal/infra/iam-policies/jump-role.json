@@ -1,0 +1,2 @@
+{"Version":"2012-10-17","Statement":[
+ {"Sid":"DbLogin","Effect":"Allow","Action":"ssm:GetParameter","Resource":["arn:aws:ssm:__REGION__:__ACCOUNT__:parameter/p5/db_host","arn:aws:ssm:__REGION__:__ACCOUNT__:parameter/p5/db_pass"]}]}

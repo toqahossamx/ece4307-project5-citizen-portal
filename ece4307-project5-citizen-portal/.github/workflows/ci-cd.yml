@@ -1,0 +1,104 @@
+name: ci-cd
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  test-and-scan:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: citizen_portal
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d citizen_portal" --health-interval 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_USER: ci
+      DB_PASS: ci-only
+      DB_SSLMODE: disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            app/requirements.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Smoke tests
+        run: pytest -v tests/test_smoke.py
+      - name: SAST (bandit)
+        run: bandit -r app/ -ll
+      - name: Build image
+        run: docker build -t p5-citizen-portal:ci ./app
+      - name: Container scan (trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: p5-citizen-portal:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  deploy:
+    needs: test-and-scan
+    # Skipped until infra/05_github.sh has run and the repository variable exists.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2.2.1
+      - name: Build and push
+        env:
+          REPO: ${{ steps.ecr.outputs.registry }}/p5-citizen-portal
+        run: |
+          docker build -t "$REPO:$GITHUB_SHA" -t "$REPO:latest" ./app
+          docker push "$REPO:$GITHUB_SHA"
+          docker push "$REPO:latest"
+      - name: Roll out to ECS (new task definition revision)
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/p5-citizen-portal:${{ github.sha }}
+        run: |
+          current=$(aws ecs describe-services --cluster p5-cluster --services p5-citizen-svc --query 'services[0].taskDefinition' --output text)
+          aws ecs describe-task-definition --task-definition "$current" --query taskDefinition --output json \
+            | jq --arg image "$IMAGE" '{family,networkMode,requiresCompatibilities,cpu,memory,executionRoleArn,taskRoleArn,runtimePlatform,containerDefinitions} | .containerDefinitions[0].image=$image' > task.json
+          new=$(aws ecs register-task-definition --cli-input-json file://task.json --query taskDefinition.taskDefinitionArn --output text)
+          aws ecs update-service --cluster p5-cluster --service p5-citizen-svc --task-definition "$new" --query 'service.taskDefinition'
+          aws ecs wait services-stable --cluster p5-cluster --services p5-citizen-svc
+          # After an automatic rollback the service is stable again, but on the OLD version. That is a failed deploy.
+          running=$(aws ecs describe-services --cluster p5-cluster --services p5-citizen-svc --query 'services[0].taskDefinition' --output text)
+          echo "deployed $new, running $running"
+          test "$running" = "$new" || { echo "::error::ECS rolled back to $running"; exit 1; }
+      - name: Post-deploy smoke test
+        env:
+          TG_ARN: ${{ vars.TG_ARN }}
+        run: |
+          # /health is checked by the load balancer. Cloudflare may challenge GitHub's own address.
+          aws elbv2 describe-target-health --target-group-arn "$TG_ARN" --query 'TargetHealthDescriptions[].{IP:Target.Id,Health:TargetHealth.State}' --output table
+          healthy=$(aws elbv2 describe-target-health --target-group-arn "$TG_ARN" --query "length(TargetHealthDescriptions[?TargetHealth.State=='healthy'])" --output text)
+          test "$healthy" -ge 2
